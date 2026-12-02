@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Claude Code Insights (depurado)</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: #f8fafc; color: #334155; line-height: 1.65; padding: 48px 24px; }
+    .container { max-width: 800px; margin: 0 auto; }
+    h1 { font-size: 32px; font-weight: 700; color: #0f172a; margin-bottom: 8px; }
+    h2 { font-size: 20px; font-weight: 600; color: #0f172a; margin-top: 48px; margin-bottom: 16px; }
+    .subtitle { color: #64748b; font-size: 15px; margin-bottom: 32px; }
+    .nav-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 32px 0; padding: 16px; background: white; border-radius: 8px; border: 1px solid #e2e8f0; }
+    .nav-toc a { font-size: 12px; color: #64748b; text-decoration: none; padding: 6px 12px; border-radius: 6px; background: #f1f5f9; transition: all 0.15s; }
+    .nav-toc a:hover { background: #e2e8f0; color: #334155; }
+    .stats-row { display: flex; gap: 24px; margin-bottom: 40px; padding: 20px 0; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; }
+    .stat { text-align: center; }
+    .stat-value { font-size: 24px; font-weight: 700; color: #0f172a; }
+    .stat-label { font-size: 11px; color: #64748b; text-transform: uppercase; }
+    .at-a-glance { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border: 1px solid #f59e0b; border-radius: 12px; padding: 20px 24px; margin-bottom: 32px; }
+    .glance-title { font-size: 16px; font-weight: 700; color: #92400e; margin-bottom: 16px; }
+    .glance-sections { display: flex; flex-direction: column; gap: 12px; }
+    .glance-section { font-size: 14px; color: #78350f; line-height: 1.6; }
+    .glance-section strong { color: #92400e; }
+    .see-more { color: #b45309; text-decoration: none; font-size: 13px; white-space: nowrap; }
+    .see-more:hover { text-decoration: underline; }
+    .auto-mode-card { background: linear-gradient(135deg, #eff6ff 0%, #e0f2fe 100%); border: 1px solid #60a5fa; border-radius: 12px; padding: 20px 24px; margin-bottom: 32px; }
+    .auto-mode-title { font-size: 16px; font-weight: 700; color: #1e40af; margin-bottom: 10px; }
+    .auto-mode-desc { font-size: 14px; color: #1e3a8a; line-height: 1.6; }
+    .auto-mode-desc code { background: rgba(255,255,255,0.7); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+    .auto-mode-note { font-size: 13px; color: #1e3a8a; background: rgba(255,255,255,0.6); padding: 8px 12px; border-radius: 6px; margin-top: 10px; }
+    .auto-mode-fineprint { font-size: 11px; color: #3b82f6; margin-top: 10px; }
+    .project-areas { display: flex; flex-direction: column; gap: 12px; margin-bottom: 32px; }
+    .project-area { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; }
+    .area-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .area-name { font-weight: 600; font-size: 15px; color: #0f172a; }
+    .area-count { font-size: 12px; color: #64748b; background: #f1f5f9; padding: 2px 8px; border-radius: 4px; }
+    .area-desc { font-size: 14px; color: #475569; line-height: 1.5; }
+    .narrative { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin-bottom: 24px; }
+    .narrative p { margin-bottom: 12px; font-size: 14px; color: #475569; line-height: 1.7; }
+    .key-insight { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 12px 16px; margin-top: 12px; font-size: 14px; color: #166534; }
+    .section-intro { font-size: 14px; color: #64748b; margin-bottom: 16px; }
+    .big-wins { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+    .big-win { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 16px; }
+    .big-win-title { font-weight: 600; font-size: 15px; color: #166534; margin-bottom: 8px; }
+    .big-win-desc { font-size: 14px; color: #15803d; line-height: 1.5; }
+    .friction-categories { display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px; }
+    .friction-category { background: #fef2f2; border: 1px solid #fca5a5; border-radius: 8px; padding: 16px; }
+    .friction-title { font-weight: 600; font-size: 15px; color: #991b1b; margin-bottom: 6px; }
+    .friction-desc { font-size: 13px; color: #7f1d1d; margin-bottom: 10px; }
+    .friction-examples { margin: 0 0 0 20px; font-size: 13px; color: #334155; }
+    .friction-examples li { margin-bottom: 4px; }
+    .claude-md-section { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+    .claude-md-section h3 { font-size: 14px; font-weight: 600; color: #1e40af; margin: 0 0 12px 0; }
+    .claude-md-actions { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #dbeafe; }
+    .copy-all-btn { background: #2563eb; color: white; border: none; border-radius: 4px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-weight: 500; transition: all 0.2s; }
+    .copy-all-btn:hover { background: #1d4ed8; }
+    .copy-all-btn.copied { background: #16a34a; }
+    .claude-md-item { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 10px 0; border-bottom: 1px solid #dbeafe; }
+    .claude-md-item:last-child { border-bottom: none; }
+    .cmd-checkbox { margin-top: 2px; }
+    .cmd-code { background: white; padding: 8px 12px; border-radius: 4px; font-size: 12px; color: #1e40af; border: 1px solid #bfdbfe; font-family: monospace; display: block; white-space: pre-wrap; word-break: break-word; flex: 1; }
+    .cmd-why { font-size: 12px; color: #64748b; width: 100%; padding-left: 24px; margin-top: 4px; }
+    .features-section, .patterns-section { display: flex; flex-direction: column; gap: 12px; margin: 16px 0; }
+    .feature-card { background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 16px; }
+    .pattern-card { background: #f0f9ff; border: 1px solid #7dd3fc; border-radius: 8px; padding: 16px; }
+    .feature-title, .pattern-title { font-weight: 600; font-size: 15px; color: #0f172a; margin-bottom: 6px; }
+    .feature-oneliner { font-size: 14px; color: #475569; margin-bottom: 8px; }
+    .pattern-summary { font-size: 14px; color: #475569; margin-bottom: 8px; }
+    .feature-why, .pattern-detail { font-size: 13px; color: #334155; line-height: 1.5; }
+    .feature-examples { margin-top: 12px; }
+    .feature-example { padding: 8px 0; border-top: 1px solid #d1fae5; }
+    .feature-example:first-child { border-top: none; }
+    .example-code-row { display: flex; align-items: flex-start; gap: 8px; }
+    .example-code { flex: 1; background: #f1f5f9; padding: 8px 12px; border-radius: 4px; font-family: monospace; font-size: 12px; color: #334155; overflow-x: auto; white-space: pre-wrap; }
+    .copyable-prompt-section { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
+    .copyable-prompt-row { display: flex; align-items: flex-start; gap: 8px; }
+    .copyable-prompt { flex: 1; background: #f8fafc; padding: 10px 12px; border-radius: 4px; font-family: monospace; font-size: 12px; color: #334155; border: 1px solid #e2e8f0; white-space: pre-wrap; line-height: 1.5; }
+    .pattern-prompt { background: #f8fafc; padding: 12px; border-radius: 6px; margin-top: 12px; border: 1px solid #e2e8f0; }
+    .pattern-prompt code { font-family: monospace; font-size: 12px; color: #334155; display: block; white-space: pre-wrap; margin-bottom: 8px; }
+    .prompt-label { font-size: 11px; font-weight: 600; text-transform: uppercase; color: #64748b; margin-bottom: 6px; }
+    .copy-btn { background: #e2e8f0; border: none; border-radius: 4px; padding: 4px 8px; font-size: 11px; cursor: pointer; color: #475569; flex-shrink: 0; }
+    .copy-btn:hover { background: #cbd5e1; }
+    .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 24px 0; }
+    .chart-card { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; }
+    .chart-title { font-size: 12px; font-weight: 600; color: #64748b; text-transform: uppercase; margin-bottom: 12px; }
+    .bar-row { display: flex; align-items: center; margin-bottom: 6px; }
+    .bar-label { width: 100px; font-size: 11px; color: #475569; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-track { flex: 1; height: 6px; background: #f1f5f9; border-radius: 3px; margin: 0 8px; }
+    .bar-fill { height: 100%; border-radius: 3px; }
+    .bar-value { width: 28px; font-size: 11px; font-weight: 500; color: #64748b; text-align: right; }
+    .empty { color: #94a3b8; font-size: 13px; }
+    .horizon-section { display: flex; flex-direction: column; gap: 16px; }
+    .horizon-card { background: linear-gradient(135deg, #faf5ff 0%, #f5f3ff 100%); border: 1px solid #c4b5fd; border-radius: 8px; padding: 16px; }
+    .horizon-title { font-weight: 600; font-size: 15px; color: #5b21b6; margin-bottom: 8px; }
+    .horizon-possible { font-size: 14px; color: #334155; margin-bottom: 10px; line-height: 1.5; }
+    .horizon-tip { font-size: 13px; color: #6b21a8; background: rgba(255,255,255,0.6); padding: 8px 12px; border-radius: 4px; }
+    .feedback-header { margin-top: 48px; color: #64748b; font-size: 16px; }
+    .feedback-intro { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
+    .feedback-card { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+    .feedback-card.team-card { background: #eff6ff; border-color: #bfdbfe; }
+    .feedback-card.model-card { background: #faf5ff; border-color: #e9d5ff; }
+    .feedback-title { font-weight: 600; font-size: 14px; color: #0f172a; margin-bottom: 6px; }
+    .feedback-detail { font-size: 13px; color: #475569; line-height: 1.5; }
+    .feedback-evidence { font-size: 12px; color: #64748b; margin-top: 8px; }
+    .fun-ending { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border: 1px solid #fbbf24; border-radius: 12px; padding: 24px; margin-top: 40px; text-align: center; }
+    .fun-headline { font-size: 18px; font-weight: 600; color: #78350f; margin-bottom: 8px; }
+    .fun-detail { font-size: 14px; color: #92400e; }
+    .collapsible-section { margin-top: 16px; }
+    .collapsible-header { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
+    .collapsible-header h3 { margin: 0; font-size: 14px; font-weight: 600; color: #475569; }
+    .collapsible-arrow { font-size: 12px; color: #94a3b8; transition: transform 0.2s; }
+    .collapsible-content { display: none; padding-top: 16px; }
+    .collapsible-content.open { display: block; }
+    .collapsible-header.open .collapsible-arrow { transform: rotate(90deg); }
+    @media (max-width: 640px) { .charts-row { grid-template-columns: 1fr; } .stats-row { justify-content: center; } }
+  </style>
+</head><body>
+<div class="container">
+<h1>Claude Code Insights — versión depurada</h1>
+<p class="subtitle">268 mensajes en 28 sesiones (31 en total) · 2026-09-28 a 2026-12-02 · generado por <code>/insights</code> el 2026-12-02</p>
+
+<div class="auto-mode-card">
+  <div class="auto-mode-title">Sobre esta versión</div>
+  <div class="auto-mode-desc">El reporte original de <code>/insights</code> cubre todo el trabajo de la cuenta durante dos meses, incluido trabajo interno de la empresa ajeno a este curso (investigación de defectos, tickets, base de datos y detalles de producción). Esa parte <strong>se ha omitido deliberadamente</strong> y no se incluye en el repositorio. Se conservan las estadísticas globales y lo relativo al proyecto del curso: el agente diseñador de muebles, la suite DeepEval, las pruebas y el pipeline <code>/ship-issue</code>.</div>
+  <div class="auto-mode-note">Los porcentajes y recuentos son los del reporte original (globales, no solo de este proyecto).</div>
+</div>
+
+<div class="stats-row">
+  <div class="stat"><div class="stat-value">268</div><div class="stat-label">Mensajes</div></div>
+  <div class="stat"><div class="stat-value">+6790/-185</div><div class="stat-label">Líneas</div></div>
+  <div class="stat"><div class="stat-value">66</div><div class="stat-label">Ficheros</div></div>
+  <div class="stat"><div class="stat-value">15</div><div class="stat-label">Días</div></div>
+  <div class="stat"><div class="stat-value">17,9</div><div class="stat-label">Msgs/día</div></div>
+</div>
+
+<div class="at-a-glance">
+  <div class="glance-title">De un vistazo</div>
+  <div class="glance-sections">
+    <div class="glance-section"><strong>Qué funciona:</strong> exiges pruebas contra el sistema real (por ejemplo, ejecutar el flujo completo contra la base local) y separas el diagnóstico de la implementación. Trabajas con pipelines estructurados con puertas humanas, desde la especificación hasta ramas confirmadas e informes en español listos para compartir.</div>
+    <div class="glance-section"><strong>Qué estorba:</strong> peculiaridades de la shell de Windows (heredocs, <code>sed</code>, rutas de Git Bash en Docker), formatos no declarados de antemano (todo en español, rutas absolutas) y, a veces, que Claude defendió una conclusión equivocada hasta que se demostró lo contrario.</div>
+    <div class="glance-section"><strong>Mejoras rápidas:</strong> fijar los valores por defecto en <code>CLAUDE.md</code> (PowerShell o la herramienta Write en vez de heredocs, informes solo en español, rutas absolutas) y usar hooks para avisar al terminar y validar la sintaxis tras editar.</div>
+    <div class="glance-section"><strong>Flujos ambiciosos:</strong> la suite DeepEval sigue encontrando fallos que se aplazan. Un agente podría agruparlos por regla, corregirlos en ramas separadas y repetir la suite hasta superar el umbral.</div>
+  </div>
+</div>
+
+<h2>En qué se trabajó (solo lo relativo al curso)</h2>
+<div class="project-areas">
+  <div class="project-area">
+    <div class="area-header"><span class="area-name">Suite de evaluación del agente con DeepEval</span><span class="area-count">~3 sesiones</span></div>
+    <div class="area-desc">Se construyó una suite DeepEval para el agente, ejecutada en Docker con LiteLLM. Se corrigieron tests fallidos y se generaron informes HTML/JSON traducidos por completo al español, con la descripción de cada regla en lugar de su nombre interno. Problemas de entorno recurrentes: heredocs que fallan, rutas de Docker alteradas por Git Bash, <code>sed</code> rompiendo <code>conftest.py</code> y valores inválidos en el dataset.</div>
+  </div>
+  <div class="project-area">
+    <div class="area-header"><span class="area-name">Pipeline de funcionalidades (<code>/ship-issue</code>) y configuración</span><span class="area-count">~6 sesiones (parte)</span></div>
+    <div class="area-desc">Se ejecutó el pipeline issue-a-merge para añadir el IVA al presupuesto: aprobación de la especificación, implementación, corrección de un fallo del separador de miles y revisiones superadas. Claude Code gestionó ediciones en varios ficheros y cambios de configuración, con fallos ocasionales en notificaciones y formatos de ruta.</div>
+  </div>
+  <div class="project-area">
+    <div class="area-header"><span class="area-name">Trabajo interno de la empresa</span><span class="area-count">~19 sesiones</span></div>
+    <div class="area-desc"><em>Omitido en esta versión por contener información interna de la empresa y no pertenecer al curso.</em></div>
+  </div>
+</div>
+
+<h2>Cómo usas Claude Code</h2>
+<div class="narrative">
+  <p>Trabajas como un ingeniero sénior que dirige una investigación con Claude como manos y buscador. Rediriges rápido cuando se va por mal camino y delimitas el alcance con firmeza: muchas peticiones dicen explícitamente «enséñame, no cambies ficheros». Tus entregables se adaptan al flujo del equipo (informes en español, documentos y exportaciones), y aplazas con comodidad el trabajo de seguimiento: por eso la mayoría de sesiones terminan como «mayormente conseguidas».</p>
+  <div class="key-insight"><strong>Patrón clave:</strong> usas a Claude como compañero de investigación, empiezas con indicaciones breves y diriges con correcciones expertas y límites de alcance estrictos, pidiendo a menudo análisis en lugar de cambios.</div>
+</div>
+
+<h2>Lo más destacable</h2>
+<div class="big-wins">
+  <div class="big-win"><div class="big-win-title">Validar las correcciones contra sistemas reales</div><div class="big-win-desc">No te quedas en un cambio plausible: haces que Claude ejecute el flujo real contra la base local para confirmar la corrección de extremo a extremo.</div></div>
+  <div class="big-win"><div class="big-win-title">Pipelines estructurados desde la especificación hasta la entrega</div><div class="big-win-desc">El pipeline <code>/ship-issue</code> pasó por aprobación de especificación, implementación, corrección y revisiones superadas; la suite DeepEval terminó con un informe HTML/JSON completamente en español, listo para compartir.</div></div>
+</div>
+
+<h2>Dónde se complica</h2>
+<div class="friction-categories">
+  <div class="friction-category"><div class="friction-title">Errores de entorno y de formato en Windows</div><div class="friction-desc">Heredocs, <code>sed</code> y rutas alteradas por Git Bash rompieron la creación de ficheros en varias sesiones; las primeras salidas a menudo no cumplían el formato esperado (todo en español, rutas absolutas).</div>
+    <ul class="friction-examples"><li>En las tres sesiones de DeepEval falló un heredoc, <code>sed</code> rompió <code>conftest.py</code> y Git Bash alteró una ruta de Docker.</li><li>El primer informe mezclaba inglés y español y mostraba nombres de reglas en lugar de descripciones, por lo que hubo que rehacerlo.</li></ul></div>
+  <div class="friction-category"><div class="friction-title">Conclusiones técnicas equivocadas mantenidas</div><div class="friction-desc">Claude defendió a veces una suposición incorrecta hasta que se demostró lo contrario. Pedirle que verifique contra el tipo o la especificación reales antes de afirmar reduce los ciclos de corrección.</div></div>
+</div>
+
+<h2>Estadísticas globales</h2>
+<div class="charts-row">
+  <div class="chart-card"><div class="chart-title">Herramientas más usadas</div>
+    <div class="bar-row"><div class="bar-label">Bash</div><div class="bar-value">360</div></div>
+    <div class="bar-row"><div class="bar-label">Read</div><div class="bar-value">235</div></div>
+    <div class="bar-row"><div class="bar-label">Grep</div><div class="bar-value">184</div></div>
+    <div class="bar-row"><div class="bar-label">PowerShell</div><div class="bar-value">155</div></div>
+    <div class="bar-row"><div class="bar-label">Edit</div><div class="bar-value">87</div></div>
+  </div>
+  <div class="chart-card"><div class="chart-title">Lenguajes</div>
+    <div class="bar-row"><div class="bar-label">Markdown</div><div class="bar-value">61</div></div>
+    <div class="bar-row"><div class="bar-label">Python</div><div class="bar-value">43</div></div>
+    <div class="bar-row"><div class="bar-label">TypeScript</div><div class="bar-value">27</div></div>
+    <div class="bar-row"><div class="bar-label">JavaScript</div><div class="bar-value">7</div></div>
+    <div class="bar-row"><div class="bar-label">HTML</div><div class="bar-value">7</div></div>
+  </div>
+  <div class="chart-card"><div class="chart-title">Resultados de las sesiones</div>
+    <div class="bar-row"><div class="bar-label">Conseguido</div><div class="bar-value">4</div></div>
+    <div class="bar-row"><div class="bar-label">Mayormente</div><div class="bar-value">20</div></div>
+    <div class="bar-row"><div class="bar-label">Parcialmente</div><div class="bar-value">2</div></div>
+    <div class="bar-row"><div class="bar-label">No conseguido</div><div class="bar-value">1</div></div>
+    <div class="bar-row"><div class="bar-label">Poco claro</div><div class="bar-value">1</div></div>
+  </div>
+  <div class="chart-card"><div class="chart-title">Tipos de fricción</div>
+    <div class="bar-row"><div class="bar-label">Enfoque erróneo</div><div class="bar-value">17</div></div>
+    <div class="bar-row"><div class="bar-label">Código con fallos</div><div class="bar-value">14</div></div>
+    <div class="bar-row"><div class="bar-label">Petición mal entendida</div><div class="bar-value">10</div></div>
+    <div class="bar-row"><div class="bar-label">Límite del entorno</div><div class="bar-value">3</div></div>
+    <div class="bar-row"><div class="bar-label">Acción rechazada</div><div class="bar-value">3</div></div>
+  </div>
+  <div class="chart-card"><div class="chart-title">Tipo de sesión</div>
+    <div class="bar-row"><div class="bar-label">Refinamiento iterativo</div><div class="bar-value">12</div></div>
+    <div class="bar-row"><div class="bar-label">Varias tareas</div><div class="bar-value">12</div></div>
+    <div class="bar-row"><div class="bar-label">Una tarea</div><div class="bar-value">2</div></div>
+    <div class="bar-row"><div class="bar-label">Exploración</div><div class="bar-value">1</div></div>
+  </div>
+  <div class="chart-card"><div class="chart-title">Tiempo de respuesta del usuario</div>
+    <div class="bar-row"><div class="bar-label">2–10 s</div><div class="bar-value">11</div></div>
+    <div class="bar-row"><div class="bar-label">10–30 s</div><div class="bar-value">17</div></div>
+    <div class="bar-row"><div class="bar-label">30 s–1 min</div><div class="bar-value">23</div></div>
+    <div class="bar-row"><div class="bar-label">1–2 min</div><div class="bar-value">32</div></div>
+    <div class="bar-row"><div class="bar-label">2–5 min</div><div class="bar-value">46</div></div>
+    <div class="bar-row"><div class="bar-label">5–15 min</div><div class="bar-value">40</div></div>
+    <div class="bar-row"><div class="bar-label">&gt;15 min</div><div class="bar-value">20</div></div>
+    <p class="empty">Mediana: 157,7 s · media: 387,6 s</p>
+  </div>
+</div>
+<div class="narrative"><p><strong>Sesiones en paralelo:</strong> 7 solapamientos entre 11 sesiones (29 % de los mensajes). <strong>Por franja horaria:</strong> mañana 62 · tarde 198 · noche 8 · madrugada 0. <strong>Errores de herramientas:</strong> otros 55 · comando fallido 22 · fichero no encontrado 7 · rechazado por el usuario 2 · edición fallida 1 · fichero demasiado grande 1.</p></div>
+
+<h2>Recomendaciones aplicables a este proyecto</h2>
+<div class="claude-md-section">
+  <h3>Añadidos sugeridos a CLAUDE.md</h3>
+  <div class="claude-md-item"><code class="cmd-code">## Entorno (Windows)
+- Preferir PowerShell o las herramientas Write/Edit para crear y modificar ficheros; no usar heredocs ni sed para editar (han roto ficheros como conftest.py).
+- Git Bash altera las rutas de volúmenes de Docker: usar rutas absolutas de Windows o MSYS_NO_PATHCONV=1.
+- Al escribir ficheros con PowerShell, forzar UTF-8 (-Encoding utf8) para conservar las tildes.
+- Mantener cortas las rutas de worktrees y clones para evitar errores de longitud de ruta.</code><div class="cmd-why">Los fallos de heredoc, sed y rutas ocurrieron en al menos 4 sesiones distintas.</div></div>
+  <div class="claude-md-item"><code class="cmd-code">## Convenciones de salida
+- Informes y documentos para el equipo: íntegramente en español, con descripciones legibles de las reglas y no sus nombres internos.
+- Dar siempre rutas ABSOLUTAS al listar ficheros o entregar código.</code><div class="cmd-why">El informe en español completo hubo que rehacerlo en 3 sesiones de DeepEval.</div></div>
+  <div class="claude-md-item"><code class="cmd-code">## Forma de trabajo
+- Si pido «explica», «analiza» o «muestra la corrección», NO editar ficheros: solo explicar.
+- Preferir correcciones mínimas y presentar opciones antes de refactorizar.
+- Antes de afirmar que algo no compila, comprobar el tipo o la interfaz exactos.
+- Al terminar un pipeline o una ejecución larga de tests, informar del resultado sin que se pida.</code><div class="cmd-why">Se ha tenido que detener varias veces a Claude para que no implementara cuando solo se quería una explicación.</div></div>
+</div>
+
+<h2>Hooks sugeridos</h2>
+<div class="feature-card"><div class="feature-title">Avisar al terminar y validar Python tras editar</div><div class="feature-oneliner">En el pipeline <code>/ship-issue</code> hubo que preguntar si el tester había terminado: un hook <code>Stop</code> lo avisa solo, y un <code>PostToolUse</code> que compile los <code>.py</code> habría detectado de inmediato el <code>conftest.py</code> roto por <code>sed</code>.</div></div>
+
+<h2>En el horizonte</h2>
+<div class="horizon-section">
+  <div class="horizon-card"><div class="horizon-title">Bucle autónomo de reparación guiado por evaluaciones</div>
+    <div class="horizon-possible">La suite DeepEval + LiteLLM + Docker se construyó tres veces y los fallos que encontraba se aplazaron cada vez. Un agente puede encargarse de ellos: agrupar los casos fallidos por regla, cambiar prompts o la lógica de herramientas en ramas aisladas y repetir la suite hasta superar el umbral. Se vuelve a un informe en español con comparativa antes/después y un commit por corrección.</div>
+    <div class="horizon-tip"><strong>Para empezar:</strong> ejecutar Claude Code sin interfaz (<code>claude -p</code>) con subagentes en paralelo, cada uno en un worktree de git; activar <code>core.longpaths</code>; fijar en CLAUDE.md las convenciones de Docker y <code>conftest.py</code> y los valores válidos de <code>furniture_type</code>.</div></div>
+</div>
+</div>
+</body></html>
