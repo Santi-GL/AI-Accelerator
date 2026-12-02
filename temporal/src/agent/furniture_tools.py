@@ -244,6 +244,22 @@ def propose_design(request_id: str, svg: str, design: dict, budget: dict) -> dic
     ) or []
     version = (latest[0]["version"] if latest else 0) + 1
 
+    # The run that produced this proposal (one active run per request) and the designer's
+    # decision on it, so the saved version records who asked for what and who approved it.
+    run = (request(
+        f"agent_runs?quote_request_id=eq.{request_id}&agent=eq.furniture_designer"
+        "&status=in.(running,awaiting_approval)&select=id,instructions&order=created_at.desc&limit=1",
+        method="GET",
+    ) or [None])[0]
+    approval = None
+    if run:
+        approval = (request(
+            f"agent_approvals?run_id=eq.{run['id']}&tool_name=eq.propose_design&status=eq.approved"
+            "&select=decided_by,decided_at,comment&order=decided_at.desc&limit=1",
+            method="GET",
+        ) or [None])[0]
+    approver = approval.get("decided_by") if approval and _UUID.match(str(approval.get("decided_by"))) else None
+
     # Stable across activity retries, so a retried save cannot create a second sketch.
     sketch_id = str(uuid5(NAMESPACE_URL, operation_id("sketch")))
     request(
@@ -258,6 +274,11 @@ def propose_design(request_id: str, svg: str, design: dict, budget: dict) -> dic
             "design_json": clean_design,
             "provider": "agent",
             "created_by": rows[0].get("assigned_to"),
+            "agent_run_id": run["id"] if run else None,
+            "instructions": run.get("instructions") if run else None,
+            "review_comment": approval.get("comment") if approval else None,
+            "approved_by": approver,
+            "approved_at": approval.get("decided_at") if approval else None,
         },
         prefer="resolution=ignore-duplicates,return=minimal",
     )

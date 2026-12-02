@@ -41,8 +41,10 @@ class Store:
         self.runs = runs or []
         self.run_rows = {RUN: {"id": RUN, "agent": "furniture_designer", "quote_request_id": RID}}
 
-    def create_run(self, run_id, agent, question, workflow_id, quote_request_id=None):
-        self.created.append({"agent": agent, "question": question, "quote_request_id": quote_request_id})
+    def create_run(self, run_id, agent, question, workflow_id, quote_request_id=None, instructions=None):
+        self.created.append(
+            {"agent": agent, "question": question, "quote_request_id": quote_request_id, "instructions": instructions}
+        )
 
     def get_run(self, run_id):
         return self.run_rows.get(run_id)
@@ -92,6 +94,7 @@ def test_the_assigned_designer_starts_a_run_linked_to_the_request() -> None:
     assert store.created[0]["agent"] == "furniture_designer"
     assert store.created[0]["quote_request_id"] == RID
     assert RID in store.created[0]["question"] and "Más ancho" in store.created[0]["question"]
+    assert store.created[0]["instructions"] == "Más ancho"  # también como dato estructurado
     assert len(temporal.started) == 1
 
 

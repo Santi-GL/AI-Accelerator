@@ -311,6 +311,9 @@ function RequestDetail() {
             {s.instructions && (
               <div className="text-sm text-muted-foreground">Indicaciones: {s.instructions}</div>
             )}
+            {s.review_comment && (
+              <div className="text-sm text-muted-foreground">Comentario al aprobar: {s.review_comment}</div>
+            )}
             <Proposal
               svg={s.svg}
               design={s.design_json}

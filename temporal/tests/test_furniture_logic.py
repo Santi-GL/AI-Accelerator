@@ -104,6 +104,7 @@ def budget(**over):
         "items": [
             {"concept": "Roble", "quantity": 10, "unit": "m2", "unit_price": 85, "source_url": "https://shop.example/roble", "estimated": False},
             {"concept": "Barniz", "quantity": 2, "unit": "l", "unit_price": 20, "source_url": None, "estimated": False},
+            {"concept": "Tornillería de montaje", "quantity": 1, "unit": "lote", "unit_price": 10, "source_url": None, "estimated": True},
         ],
         "contingency_pct": 10,
         "assumptions": ["Merma del 15 %"],
@@ -117,8 +118,8 @@ def budget(**over):
 
 def test_totals_are_computed_from_the_items_not_taken_from_the_model() -> None:
     clean = sanitize_budget(budget())
-    assert clean["subtotal"] == 890.0
-    assert clean["total"] == 979.0
+    assert clean["subtotal"] == 900.0
+    assert clean["total"] == 990.0
 
 
 def test_a_line_without_a_source_is_always_an_estimate() -> None:
@@ -128,7 +129,7 @@ def test_a_line_without_a_source_is_always_an_estimate() -> None:
 
 
 def test_a_non_http_source_is_dropped() -> None:
-    clean = sanitize_budget(budget(items=[{"concept": "x", "quantity": 1, "unit": "ud", "unit_price": 5, "source_url": "javascript:alert(1)"}]))
+    clean = sanitize_budget(budget(items=[{"concept": "Tornillos x", "quantity": 1, "unit": "ud", "unit_price": 5, "source_url": "javascript:alert(1)"}]))
     assert clean["items"][0]["source_url"] is None
 
 
@@ -152,3 +153,38 @@ def test_a_malformed_budget_is_rejected(bad) -> None:
 
 def test_unknown_confidence_becomes_low() -> None:
     assert sanitize_budget(budget(confidence="certain"))["confidence"] == "low"
+
+
+# ── Hardware for a complete assembly ──────────────────────────────────────
+
+
+def test_the_checklist_covers_doors_drawers_shelves_and_fixings() -> None:
+    from src.agent.furniture_logic import compute_quantities
+
+    d = design(
+        board((100, 200, 2), (0, 100, 0), "Puerta izquierda", "front"),
+        board((100, 200, 2), (0, 100, 0), "Puerta derecha", "front"),
+        board((80, 20, 2), (0, 50, 0), "Frente de cajón", "front"),
+        board((80, 2, 40), (0, 120, 0), "Balda 1", "carcass"),
+        board((80, 2, 40), (0, 150, 0), "Balda 2", "carcass"),
+    )
+    lines = {l["item"].split()[0]: l for l in compute_quantities(d)["hardware_checklist"]}
+    assert lines["Bisagras"]["quantity"] == 8  # 2 puertas de 200 cm, 4 cada una
+    assert lines["Guías"]["quantity"] == 1
+    assert lines["Soportes"]["quantity"] == 8
+    assert lines["Tiradores"]["quantity"] == 3
+    assert lines["Escuadra"]["quantity"] == 2  # más de 150 cm
+    assert "Tornillería" in lines and "Cola" in lines
+
+
+def test_a_bench_with_legs_gets_levellers_and_no_hinges() -> None:
+    from src.agent.furniture_logic import compute_quantities
+
+    d = design(board((150, 4, 40), (0, 45, 0), "Asiento", "top"), board((4, 40, 40), (-70, 20, 0), "Pata 1", "legs"), board((4, 40, 40), (70, 20, 0), "Pata 2", "legs"))
+    items = " ".join(l["item"] for l in compute_quantities(d)["hardware_checklist"])
+    assert "Nivelador" in items and "Bisagras" not in items
+
+
+def test_a_budget_without_fasteners_is_refused() -> None:
+    with pytest.raises(ProposalError, match="fasteners"):
+        sanitize_budget(budget(items=[{"concept": "Roble", "quantity": 1, "unit": "m2", "unit_price": 85, "source_url": None}]))

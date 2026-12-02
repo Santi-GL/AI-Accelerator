@@ -105,7 +105,7 @@ class FurnitureRunBody(BaseModel):
 class RunStore(Protocol):
     def create_run(
         self, run_id: str, agent: str, question: str, workflow_id: str,
-        quote_request_id: str | None = None,
+        quote_request_id: str | None = None, instructions: str | None = None,
     ) -> None: ...
     def get_run(self, run_id: str) -> dict[str, Any] | None: ...
     def get_quote_request(self, quote_request_id: str) -> dict[str, Any] | None: ...
@@ -117,7 +117,7 @@ class SupabaseRunStore:
 
     def create_run(
         self, run_id: str, agent: str, question: str, workflow_id: str,
-        quote_request_id: str | None = None,
+        quote_request_id: str | None = None, instructions: str | None = None,
     ) -> None:
         row: dict[str, Any] = {
             "id": run_id,
@@ -128,6 +128,8 @@ class SupabaseRunStore:
         }
         if quote_request_id:
             row["quote_request_id"] = quote_request_id
+        if instructions and instructions.strip():
+            row["instructions"] = instructions.strip()
         request("agent_runs", row, prefer="return=minimal")
 
     def get_run(self, run_id: str) -> dict[str, Any] | None:
@@ -214,14 +216,19 @@ def create_app(
         if qr is None or qr.get("assigned_to") != principal.user_id:
             raise HTTPException(status_code=403, detail="This request is not assigned to you.")
 
-    async def launch(agent: str, question: str, quote_request_id: str | None = None) -> dict[str, str]:
+    async def launch(
+        agent: str, question: str, quote_request_id: str | None = None, instructions: str | None = None
+    ) -> dict[str, str]:
         run_id = str(uuid.uuid4())
         workflow_id = f"agent-{run_id}"
 
         # The row first: the workflow's first act is to write a transcript entry
         # against it, and a message with no run would be an orphan.
         if quote_request_id:
-            run_store.create_run(run_id, agent, question, workflow_id, quote_request_id=quote_request_id)
+            run_store.create_run(
+                run_id, agent, question, workflow_id,
+                quote_request_id=quote_request_id, instructions=instructions,
+            )
         else:
             run_store.create_run(run_id, agent, question, workflow_id)
 
@@ -280,6 +287,7 @@ def create_app(
             FURNITURE_AGENT,
             furniture_question(body.quote_request_id, body.instructions),
             quote_request_id=body.quote_request_id,
+            instructions=body.instructions,
         )
 
     @app.post("/agent/runs/{run_id}/decisions", status_code=204)

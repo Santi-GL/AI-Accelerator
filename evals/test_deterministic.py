@@ -70,6 +70,12 @@ def test_budget_includes_main_material(pipeline, case_id):
 def test_budget_has_hardware_line(pipeline, case_id):
     concepts = " ".join(i["concept"].lower() for i in pipeline[case_id]["budget"]["items"])
     assert re.search(r"herraje|bisagra|tornill|corredera|tirador|uni[oó]n|fijaci", concepts), "El presupuesto no incluye ninguna partida de herrajes"
+    assert re.search(r"tornill|taco|espiga|tirafond|perno|bul[oó]n|fijaci", concepts), "Falta la tornillería de montaje"
+    desc = pipeline[case_id]["case"]["description"].lower()
+    if "puerta" in desc:
+        assert "bisagra" in concepts, "El mueble tiene puertas pero el presupuesto no incluye bisagras"
+    if "cajón" in desc or "cajon" in desc:
+        assert re.search(r"gu[ií]a|corredera", concepts), "El mueble tiene cajón pero el presupuesto no incluye guías o correderas"
 
 
 def test_budget_price_is_plausible_vs_reference(pipeline, case_id):

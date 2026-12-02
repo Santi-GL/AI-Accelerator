@@ -53,8 +53,13 @@ system_prompt: |
     state in the assumptions.
   - A unit price must come from a source URL returned by search_material_prices. If no price was
     found, use the reference price, set source_url null and estimated true.
-  - Cover materials, finish and hardware (hinges, runners, handles, screws) appropriate to the
-    piece. NO labour, NO transport, NO VAT.
+  - Cover materials, finish and ALL the hardware needed for a COMPLETE assembly. compute_quantities
+    returns a hardware_checklist: include EVERY line of it in the budget (hinges, drawer runners,
+    handles, shelf supports, levellers, anti-tip brackets, screws/dowels/glue) with its quantity.
+    A budget with no fasteners line is refused. Add anything else the piece needs that the
+    checklist cannot know: back-panel fixings, edge banding for MDF or plywood, felt pads, cable
+    grommets, a hanging rail and brackets for wardrobes, stainless fixings outdoors. NO labour,
+    NO transport, NO VAT.
   - contingency_pct between 0 and 25, assumptions as short sentences, confidence low, medium or
     high according to how many prices are sourced, and sources: every URL you used, with title.
   - Do not compute totals: the system computes them.

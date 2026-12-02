@@ -14,7 +14,7 @@ DESIGN = {
     "parts": [{"name": "Tablero", "group": "top", "size_cm": [100, 2, 50], "position_cm": [0, 74, 0]}],
 }
 BUDGET = {
-    "items": [{"concept": "Roble", "quantity": 1, "unit": "m2", "unit_price": 100, "source_url": "https://shop.example/r", "estimated": False}],
+    "items": [{"concept": "Roble", "quantity": 1, "unit": "m2", "unit_price": 100, "source_url": "https://shop.example/r", "estimated": False}, {"concept": "Tornillería", "quantity": 1, "unit": "lote", "unit_price": 0, "source_url": None}],
     "contingency_pct": 10,
 }
 
@@ -22,7 +22,8 @@ BUDGET = {
 class Recorder:
     """Stands in for the Supabase REST client and records every call."""
 
-    def __init__(self, request_row=None, latest=None):
+    def __init__(self, request_row=None, latest=None, run=None, approval=None):
+        self.run, self.approval = run, approval
         self.calls: list[tuple[str, str, object]] = []
         self.request_row = request_row if request_row is not None else {"id": RID, "assigned_to": "designer-1"}
         self.latest = latest or []
@@ -31,6 +32,10 @@ class Recorder:
         self.calls.append((method, path, data))
         if path.startswith("quote_requests?id=eq.") and method == "GET":
             return [self.request_row] if self.request_row else []
+        if path.startswith("agent_runs?") and method == "GET":
+            return [self.run] if self.run else []
+        if path.startswith("agent_approvals?") and method == "GET":
+            return [self.approval] if self.approval else []
         if path.startswith("sketches?quote_request_id"):
             return self.latest
         return None
@@ -156,3 +161,26 @@ def test_price_search_returns_the_prices_and_deduplicated_sources(monkeypatch) -
     assert seen["url"] == "https://proxy.example/v1/messages"
     assert result["prices"].startswith("Roble | 85")
     assert result["sources"] == [{"url": "https://a.example/p", "title": "A"}]
+
+
+def test_the_saved_sketch_records_the_instructions_the_run_and_the_approval(monkeypatch) -> None:
+    approver = "11111111-2222-3333-4444-555555555555"
+    rec = Recorder(
+        run={"id": "run-1", "instructions": "Más ancho, estilo nórdico"},
+        approval={"decided_by": approver, "decided_at": "2026-12-02T10:00:00+00:00", "comment": "Perfecto así"},
+    )
+    monkeypatch.setattr(ft, "request", rec)
+    registry.dispatch("propose_design", {"request_id": RID, "svg": SVG, "design": DESIGN, "budget": BUDGET})
+    sketch = next(d for m, p, d in rec.calls if p.startswith("sketches?on_conflict"))
+    assert sketch["instructions"] == "Más ancho, estilo nórdico"
+    assert sketch["agent_run_id"] == "run-1"
+    assert sketch["review_comment"] == "Perfecto así"
+    assert sketch["approved_by"] == approver and sketch["approved_at"] == "2026-12-02T10:00:00+00:00"
+
+
+def test_a_non_uuid_decider_is_not_stored_as_the_approver(monkeypatch) -> None:
+    rec = Recorder(run={"id": "run-1", "instructions": None}, approval={"decided_by": "browser", "decided_at": None, "comment": None})
+    monkeypatch.setattr(ft, "request", rec)
+    registry.dispatch("propose_design", {"request_id": RID, "svg": SVG, "design": DESIGN, "budget": BUDGET})
+    sketch = next(d for m, p, d in rec.calls if p.startswith("sketches?on_conflict"))
+    assert sketch["approved_by"] is None

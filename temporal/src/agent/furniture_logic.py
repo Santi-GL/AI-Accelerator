@@ -117,6 +117,52 @@ def sanitize_design(design: Any) -> dict[str, Any]:
     }
 
 
+def _count(parts: list[dict[str, Any]], pattern: str) -> int:
+    return sum(1 for p in parts if re.search(pattern, str(p.get("name", "")), re.IGNORECASE))
+
+
+def hardware_checklist(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Hardware a complete assembly needs, derived from the parts, so none is forgotten.
+
+    It is a floor, not a ceiling: the model adds whatever else the piece calls for.
+    """
+    structural = [p for p in parts if p.get("group") != "hardware"]
+    doors = [p for p in parts if re.search(r"puerta|door", str(p.get("name", "")), re.IGNORECASE)
+             and not re.search(r"tirador|handle|pomo|bisagra", str(p.get("name", "")), re.IGNORECASE)]
+    drawer_fronts = _count(parts, r"frente.*caj|caj.*frente|drawer front")
+    drawers = drawer_fronts or (1 if _count(parts, r"caj[oó]n|drawer") else 0)
+    shelves = _count(parts, r"balda|estante|shelf")
+    legs = [p for p in parts if p.get("group") == "legs"]
+    overall_h = max((p["position_cm"][1] + p["size_cm"][1] / 2 for p in parts), default=0)
+
+    checklist: list[dict[str, Any]] = []
+    hinges = 0
+    for door in doors:
+        h = door["size_cm"][1]
+        hinges += 2 if h <= 100 else 3 if h <= 160 else 4 if h <= 220 else 5
+    if hinges:
+        checklist.append({"item": "Bisagras (cazoleta con cierre suave)", "quantity": hinges, "unit": "ud",
+                          "note": f"{len(doors)} puerta(s)"})
+    if drawers:
+        checklist.append({"item": "Guías de cajón (juego de 2) extracción total", "quantity": drawers, "unit": "juego",
+                          "note": f"{drawers} cajón(es)"})
+    pulls = (_count(parts, r"tirador|handle|pomo") or len(doors) + drawers)
+    if pulls:
+        checklist.append({"item": "Tiradores o pomos", "quantity": pulls, "unit": "ud", "note": "uno por puerta y cajón"})
+    if shelves:
+        checklist.append({"item": "Soportes de balda (clavijas)", "quantity": shelves * 4, "unit": "ud", "note": "4 por balda"})
+    if legs:
+        checklist.append({"item": "Nivelador o taco de apoyo para patas", "quantity": len(legs), "unit": "ud", "note": "uno por pata"})
+    if overall_h > 150:
+        checklist.append({"item": "Escuadra anti-vuelco para fijar a la pared", "quantity": 2, "unit": "ud",
+                          "note": "mueble alto (más de 150 cm)"})
+    joints = max(len(structural) - 1, 1)
+    checklist.append({"item": "Tornillería de montaje (tornillos, tacos, espigas, tirafondos)", "quantity": joints * 6, "unit": "ud",
+                      "note": f"unos 6 por unión, {joints} uniones"})
+    checklist.append({"item": "Cola de carpintero o adhesivo", "quantity": 1, "unit": "lote", "note": "uniones encoladas"})
+    return checklist
+
+
 def compute_quantities(design: dict[str, Any], density_kg_m3: float | None = None) -> dict[str, Any]:
     """Board area, finish area and weight from the parts, in metres.
 
@@ -132,6 +178,7 @@ def compute_quantities(design: dict[str, Any], density_kg_m3: float | None = Non
         board_m2 += (w * h * d) / thickness / 1e4
         surface_m2 += 2 * (w * h + w * d + h * d) / 1e4
     return {
+        "hardware_checklist": hardware_checklist(parts),
         "board_area_m2": round(board_m2, 2),
         "finish_area_m2": round(surface_m2, 2),
         "volume_m3": round(volume_m3, 3),
@@ -176,6 +223,12 @@ def sanitize_budget(budget: Any) -> dict[str, Any]:
                 "estimated": True if source_url is None else bool(item.get("estimated", False)),
                 "note": str(item.get("note") or "")[:300],
             }
+        )
+
+    if not any(re.search(r"tornill|taco|espiga|tirafond|perno|bul[oó]n|fijaci|screw|bolt", i["concept"], re.IGNORECASE) for i in items):
+        raise ProposalError(
+            "The budget has no fasteners line (screws, dowels, bolts). A complete assembly needs it: "
+            "add every item from the hardware_checklist returned by compute_quantities."
         )
 
     subtotal = round(sum(i["quantity"] * i["unit_price"] for i in items), 2)
