@@ -195,7 +195,8 @@ def build_activities(
             raw=turn.raw,
             model=turn.model,
             tool_calls=[
-                ToolCallSpec(id=c.id, name=c.name, arguments=c.arguments) for c in turn.tool_calls
+                ToolCallSpec(id=c.id, name=c.name, arguments=reg.coerce(c.name, c.arguments))
+                for c in turn.tool_calls
             ],
             text=turn.text,
             answer=turn.answer,

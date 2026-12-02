@@ -98,8 +98,15 @@ class Registry:
 
     # ── Execution ─────────────────────────────────────────────────────────
 
+    def coerce(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Repair arguments a model sent as JSON text where the schema wants an object/array."""
+        if name not in self._tools:
+            return arguments
+        return coerce_arguments(self._tools[name].input_schema, arguments)
+
     def dispatch(self, name: str, arguments: dict[str, Any]) -> Any:
         spec = self._spec(name)
+        arguments = coerce_arguments(spec.input_schema, arguments)
         validate_arguments(spec.input_schema, arguments, tool_name=name)
         return spec.fn(**arguments)
 
@@ -135,6 +142,27 @@ def _check_schema(tool_name: str, schema: dict[str, Any]) -> None:
         raise ToolValidationError(f'Tool "{tool_name}" input_schema must have type "object"')
     if not isinstance(schema.get("properties", {}), dict):
         raise ToolValidationError(f'Tool "{tool_name}" input_schema properties must be an object')
+
+
+def coerce_arguments(schema: dict[str, Any], arguments: Any) -> Any:
+    """Models sometimes send a nested object as a JSON-encoded string. Parse it when the
+    schema declares an object or array there; anything else is left for validation to refuse."""
+    if not isinstance(arguments, dict):
+        return arguments
+    import json
+
+    properties: dict[str, Any] = schema.get("properties", {})
+    fixed = dict(arguments)
+    for field, value in arguments.items():
+        declared = properties.get(field, {}).get("type")
+        if declared in ("object", "array") and isinstance(value, str):
+            try:
+                parsed = json.loads(value)
+            except ValueError:
+                continue
+            if isinstance(parsed, _JSON_TYPES[declared]):
+                fixed[field] = parsed
+    return fixed
 
 
 def validate_arguments(

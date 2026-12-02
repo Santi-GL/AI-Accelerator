@@ -48,9 +48,12 @@ La lógica pura (saneado del SVG, validación del diseño, cantidades, totales) 
 
 ## 3. Base de datos (`supabase/migrations/`)
 
-- `20261202100000_furniture_core.sql`: `profiles` con rol (`staff`/`designer`/`admin`), disparador de alta de usuario, `products`/`projects` (+ imágenes), `quote_requests` (con dirección, material, `material_id`, `finish_id`, `assigned_to`, estados), `materials` (14) y `finishes` (13).
-- `20261202100100_furniture_sketches_budgets.sql`: `sketches` y `budgets` (solo escribe el worker; el equipo lee).
-- `20261202100200_agent_runs_furniture.sql`: `agent_runs.quote_request_id`, `agent_approvals.comment`.
+- `20261202100000_furniture_core_schema.sql`: `profiles` con rol, disparador de alta de usuario, `products`/`projects` (+ imágenes) y `quote_requests`.
+- `20261202100100_furniture_rls_and_storage.sql`: RLS de esas tablas y bucket de imágenes del catálogo.
+- `20261202100200_furniture_designer_and_sketches.sql`: rol `designer`, funciones `is_designer`/`is_team`, asignación de peticiones y tabla `sketches` (solo lectura para el equipo).
+- `20261202100300_furniture_quote_request_fields.sql`: dirección y material en la petición, con RLS de inserción pública.
+- `20261202100400_furniture_materials_finishes_budgets.sql`: `materials` (14), `finishes` (13), `material_id`/`finish_id`, `design_json` y `budgets`.
+- `20261202100500_furniture_agent_runs.sql`: `agent_runs.quote_request_id`, `agent_approvals.comment` y RLS que oculta las ejecuciones del agente diseñador a quien no es del equipo.
 - RLS: anónimo solo inserta peticiones y lee el catálogo; el equipo lee peticiones, bocetos y presupuestos; un usuario no cambia su propio rol.
 - `seed.sql`: se añade el seed de muebles (usuarios de prueba diseñador y staff, catálogo, petición de ejemplo).
 

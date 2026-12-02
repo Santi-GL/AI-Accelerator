@@ -21,7 +21,7 @@ Add a row per decision as you accept it.
 
 | ADR | Title | Status |
 |---|---|---|
-| [0001](./0001-workflow-agente-y-alojamiento-del-modelo.md) | Workflow de agente genérico en Temporal y modelo vía proxy LiteLLM (Bedrock como destino) | Proposed |
+| [0001](./0001-workflow-agente-y-alojamiento-del-modelo.md) | Workflow de agente genérico en Temporal y modelo vía proxy LiteLLM (Bedrock como destino) | Accepted |
 
 ## Maintenance note
 

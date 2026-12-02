@@ -40,3 +40,6 @@ temporal/worker/node_modules.bak*
 volaris_test_data-main
 
 *.txt
+# Resultados generados de las evaluaciones
+evals/results/
+evals/__pycache__/

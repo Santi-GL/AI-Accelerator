@@ -1,6 +1,6 @@
 # ADR-0001: Workflow de agente genérico en Temporal y modelo vía proxy LiteLLM (Bedrock como destino)
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-02
 - **Deciders:** Santiago Gil, Claude (agente de programación)
 - **Supersedes / Superseded by:** —
