@@ -54,13 +54,15 @@ ALLOWED_ORIGINS = [
     if origin.strip()
 ]
 
+FURNITURE_AGENT = "furniture_designer"
+# The furniture agent writes customer-facing data: it is protected even if the environment
+# variable is empty or forgets it. The variable can only ADD agents to the list.
 PROTECTED_AGENTS = {
     name.strip()
-    for name in os.environ.get("AGENT_API_PROTECTED_AGENTS", "furniture_designer").split(",")
+    for name in os.environ.get("AGENT_API_PROTECTED_AGENTS", FURNITURE_AGENT).split(",")
     if name.strip()
-}
+} | {FURNITURE_AGENT}
 TEAM_ROLES = {"designer", "admin"}
-FURNITURE_AGENT = "furniture_designer"
 MAX_RUNS_PER_REQUEST = 10
 _UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
@@ -108,6 +110,7 @@ class RunStore(Protocol):
         quote_request_id: str | None = None, instructions: str | None = None,
     ) -> None: ...
     def get_run(self, run_id: str) -> dict[str, Any] | None: ...
+    def fail_run(self, run_id: str, error: str) -> None: ...
     def get_quote_request(self, quote_request_id: str) -> dict[str, Any] | None: ...
     def runs_for_request(self, quote_request_id: str) -> list[dict[str, Any]]: ...
 
@@ -135,6 +138,12 @@ class SupabaseRunStore:
     def get_run(self, run_id: str) -> dict[str, Any] | None:
         rows = request(f"agent_runs?id=eq.{run_id}&select=*", method="GET") or []
         return rows[0] if rows else None
+
+    def fail_run(self, run_id: str, error: str) -> None:
+        request(
+            f"agent_runs?id=eq.{run_id}", {"status": "failed", "error": error[:500]},
+            method="PATCH", prefer="return=minimal",
+        )
 
     def get_quote_request(self, quote_request_id: str) -> dict[str, Any] | None:
         rows = request(
@@ -224,21 +233,38 @@ def create_app(
 
         # The row first: the workflow's first act is to write a transcript entry
         # against it, and a message with no run would be an orphan.
-        if quote_request_id:
-            run_store.create_run(
-                run_id, agent, question, workflow_id,
-                quote_request_id=quote_request_id, instructions=instructions,
-            )
-        else:
-            run_store.create_run(run_id, agent, question, workflow_id)
+        try:
+            if quote_request_id:
+                run_store.create_run(
+                    run_id, agent, question, workflow_id,
+                    quote_request_id=quote_request_id, instructions=instructions,
+                )
+            else:
+                run_store.create_run(run_id, agent, question, workflow_id)
+        except Exception as exc:  # noqa: BLE001
+            # The unique index allows one active run per request: a second click that raced the
+            # check above lands here as a database conflict.
+            if quote_request_id and "409" in str(exc):
+                raise HTTPException(
+                    status_code=409, detail="The agent is already working on this request."
+                ) from exc
+            raise
 
-        client = await get_client()
-        await client.start_workflow(
-            AgentWorkflow.run,
-            AgentRunRequest(run_id=run_id, agent=agent, question=question),
-            id=workflow_id,
-            task_queue=settings.temporal_task_queue,
-        )
+        try:
+            client = await get_client()
+            await client.start_workflow(
+                AgentWorkflow.run,
+                AgentRunRequest(run_id=run_id, agent=agent, question=question),
+                id=workflow_id,
+                task_queue=settings.temporal_task_queue,
+            )
+        except Exception as exc:  # noqa: BLE001
+            # Without this the row would stay 'running' and block the request forever.
+            try:
+                run_store.fail_run(run_id, f"No se pudo iniciar el flujo de trabajo: {exc}")
+            except Exception:  # noqa: BLE001
+                pass
+            raise HTTPException(status_code=503, detail="The agent could not be started. Try again.") from exc
         return {"run_id": run_id, "workflow_id": workflow_id}
 
     @app.get("/agent/agents")
@@ -296,7 +322,10 @@ def create_app(
     ) -> None:
         decided_by = body.decided_by
         run = run_store.get_run(run_id)
-        if run is not None and run.get("agent") in protected:
+        if run is None:
+            # Never signal a workflow for a run we cannot classify: it could be a protected one.
+            raise HTTPException(status_code=404, detail=f"No agent run {run_id}")
+        if run.get("agent") in protected:
             principal = authenticate(authorization)
             check_owner(principal, run)
             # Who decided is taken from the session, never from the request body.

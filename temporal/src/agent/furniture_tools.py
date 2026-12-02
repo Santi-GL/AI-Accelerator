@@ -258,10 +258,18 @@ def propose_design(request_id: str, svg: str, design: dict, budget: dict) -> dic
             "&select=decided_by,decided_at,comment&order=decided_at.desc&limit=1",
             method="GET",
         ) or [None])[0]
+    if not run or not approval:
+        # The workflow only runs this tool after a human approval; this makes the tool itself
+        # refuse to save without one, so the guarantee does not rest on the caller alone.
+        return {"error": "There is no designer approval for this proposal, so nothing was saved."}
     approver = approval.get("decided_by") if approval and _UUID.match(str(approval.get("decided_by"))) else None
 
     # Stable across activity retries, so a retried save cannot create a second sketch.
     sketch_id = str(uuid5(NAMESPACE_URL, operation_id("sketch")))
+    # A retry after a partial save must report the version that was really saved.
+    saved = request(f"sketches?id=eq.{sketch_id}&select=version", method="GET") or []
+    if saved:
+        version = saved[0]["version"]
     request(
         "sketches?on_conflict=id",
         {
@@ -282,10 +290,15 @@ def propose_design(request_id: str, svg: str, design: dict, budget: dict) -> dic
         },
         prefer="resolution=ignore-duplicates,return=minimal",
     )
-    request(
-        "budgets?on_conflict=sketch_id",
-        {"sketch_id": sketch_id, "status": "ready", "created_by": rows[0].get("assigned_to"), **clean_budget},
-        prefer="resolution=merge-duplicates,return=minimal",
-    )
+    try:
+        request(
+            "budgets?on_conflict=sketch_id",
+            {"sketch_id": sketch_id, "status": "ready", "created_by": rows[0].get("assigned_to"), **clean_budget},
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
+    except Exception:  # noqa: BLE001
+        # No approved sketch without its budget: undo the sketch and let the model try again.
+        request(f"sketches?id=eq.{sketch_id}", method="DELETE", prefer="return=minimal")
+        return {"error": "The budget could not be saved, so the proposal was not saved. Check the amounts."}
     request(f"quote_requests?id=eq.{request_id}", {"status": "sketch_ready"}, method="PATCH", prefer="return=minimal")
     return {"saved": True, "sketch_id": sketch_id, "version": version, "total_eur": clean_budget["total"]}

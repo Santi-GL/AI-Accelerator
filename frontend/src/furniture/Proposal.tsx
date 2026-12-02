@@ -22,11 +22,17 @@ type Tab = 'sketch' | '3d' | 'budget';
 
 const lineTotal = (i: BudgetItem) => Math.round(i.quantity * i.unit_price * 100) / 100;
 
-/** Totales para mostrar; el servidor recalcula los definitivos al guardar. */
+/**
+ * Totales para mostrar. Mismas reglas que el servidor (furniture_logic.sanitize_budget):
+ * suma sin redondear por línea, imprevistos 0–25 % (10 % si falta o es inválido) y un único
+ * redondeo. El servidor recalcula los definitivos al guardar.
+ */
 export function totalsOf(budget: BudgetData) {
   const subtotal =
-    budget.subtotal ?? Math.round((budget.items ?? []).reduce((s, i) => s + lineTotal(i), 0) * 100) / 100;
-  const pct = budget.contingency_pct ?? 0;
+    budget.subtotal ??
+    Math.round((budget.items ?? []).reduce((s, i) => s + i.quantity * i.unit_price, 0) * 100) / 100;
+  const raw = budget.contingency_pct;
+  const pct = typeof raw === 'number' && raw >= 0 && raw <= 25 ? raw : 10;
   const total = budget.total ?? Math.round(subtotal * (1 + pct / 100) * 100) / 100;
   return { subtotal, total, contingency: Math.round((total - subtotal) * 100) / 100 };
 }

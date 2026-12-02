@@ -190,6 +190,9 @@ def compute_quantities(design: dict[str, Any], density_kg_m3: float | None = Non
 # ── Budget ────────────────────────────────────────────────────────────────
 
 
+MAX_LINE_EUR = 1_000_000  # the budgets table holds numeric(12,2); no real line is near this
+
+
 def _http_url(value: Any) -> str | None:
     return value[:500] if isinstance(value, str) and re.match(r"^https?://", value, re.IGNORECASE) else None
 
@@ -230,6 +233,9 @@ def sanitize_budget(budget: Any) -> dict[str, Any]:
             "The budget has no fasteners line (screws, dowels, bolts). A complete assembly needs it: "
             "add every item from the hardware_checklist returned by compute_quantities."
         )
+
+    if any(i["quantity"] * i["unit_price"] > MAX_LINE_EUR for i in items):
+        raise ProposalError(f"A budget line exceeds {MAX_LINE_EUR:,.0f} EUR: check quantity and unit_price.")
 
     subtotal = round(sum(i["quantity"] * i["unit_price"] for i in items), 2)
     contingency = budget.get("contingency_pct")
