@@ -81,6 +81,16 @@ export async function userId(account: { email: string; password: string }): Prom
   return (await res.json()).user.id;
 }
 
+/** Token de un usuario existente (p. ej. el diseñador semilla), para probar RLS con su sesión. */
+export async function signInToken(account: { email: string; password: string }): Promise<string> {
+  const res = await fetch(`${keys.url}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: { apikey: keys.anon, 'Content-Type': 'application/json' },
+    body: JSON.stringify(account),
+  });
+  return (await res.json()).access_token;
+}
+
 export async function anyMaterial(category = 'wood') {
   const [m] = await db.select(`materials?category=eq.${category}&select=id,name&limit=1`);
   const [f] = await db.select('finishes?slug=eq.sin-acabado&select=id,name');
