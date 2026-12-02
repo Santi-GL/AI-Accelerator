@@ -119,6 +119,7 @@ services:
       - SUPABASE_URL=${SUPABASE_URL:-http://host.docker.internal:54321}
       - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY:-dev-service-role-key}
       - AGENT_API_ALLOWED_ORIGINS=${AGENT_API_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      - AGENT_API_PROTECTED_AGENTS=${AGENT_API_PROTECTED_AGENTS:-furniture_designer}
     ports:
       - "127.0.0.1:8000:8000"
 

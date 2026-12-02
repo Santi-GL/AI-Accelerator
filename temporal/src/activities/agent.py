@@ -90,6 +90,7 @@ class SupabasePersistence:
             {
                 "status": "approved" if args.approved else "rejected",
                 "decided_by": args.decided_by,
+                "comment": args.comment,
                 "decided_at": "now()",
             },
             method="PATCH",

@@ -158,7 +158,10 @@ class AgentWorkflow:
                 return ToolOutcome(
                     tool_call_id=call.id,
                     tool_name=call.name,
-                    content=f"A human reviewer rejected this call to {call.name}.",
+                    content=(
+                        f"A human reviewer rejected this call to {call.name}."
+                        + (f" Reviewer's comment: {decision.comment}" if decision.comment else "")
+                    ),
                     is_error=True,
                 )
 
@@ -206,6 +209,7 @@ class AgentWorkflow:
                 tool_call_id=call.id,
                 approved=decision.approved,
                 decided_by=decision.decided_by,
+                comment=decision.comment,
             ),
             start_to_close_timeout=PERSIST_TIMEOUT,
         )

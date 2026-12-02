@@ -97,6 +97,7 @@ async def run_agent(
     question: str = "What is going on?",
     agent_name: str = "test_agent",
     approve: bool | None = None,
+    comment: str | None = None,
     persisted: list | None = None,
 ):
     """Start the workflow on its own queue with a worker wired to the test doubles."""
@@ -135,6 +136,7 @@ async def run_agent(
                     tool_call_id=pending["tool_call_id"],
                     approved=approve,
                     decided_by="tester",
+                    comment=comment,
                 ),
             )
 
@@ -158,12 +160,13 @@ class _RecordingPersistence:
 
     def persist_step(self, args) -> None:
         self.sink.append(("step", args.seq, args.role, args.tool_name))
+        self.sink.append(("content", args.seq, args.content))
 
     def record_pending_approval(self, args) -> None:
         self.sink.append(("pending", args.tool_call_id, args.tool_name))
 
     def record_decision(self, args) -> None:
-        self.sink.append(("decision", args.tool_call_id, args.approved))
+        self.sink.append(("decision", args.tool_call_id, args.approved, args.comment))
 
     def finalise_run(self, args) -> None:
         self.sink.append(("final", args.status, args.error))
@@ -244,6 +247,28 @@ async def test_a_rejected_write_tool_is_not_run(
     assert registry.calls == []  # type: ignore[attr-defined]
     assert answer["status"] == "completed"
     assert any(r[0] == "decision" and r[2] is False for r in recorded)
+
+
+async def test_a_rejection_comment_reaches_the_model_and_is_recorded(
+    client: Client, registry: Registry, tmp_path: Path
+) -> None:
+    agents_dir = write_agent(
+        tmp_path, "  - name: write_beta\n    requires_approval: true\n"
+    )
+
+    _, recorded = await run_agent(
+        client,
+        agents_dir=agents_dir,
+        registry=registry,
+        approve=False,
+        comment="The shelf is too deep.",
+    )
+
+    assert registry.calls == []  # type: ignore[attr-defined]
+    assert any(r[0] == "decision" and r[2] is False and r[3] == "The shelf is too deep." for r in recorded)
+    # What the model reads next is the rejection plus the reviewer's words.
+    tool_results = [r[2] for r in recorded if r[0] == "content" and isinstance(r[2], str)]
+    assert any("rejected" in text and "The shelf is too deep." in text for text in tool_results)
 
 
 # ── Limits ────────────────────────────────────────────────────────────────

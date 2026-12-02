@@ -24,6 +24,8 @@ class ToolDecision:
     tool_call_id: str
     approved: bool
     decided_by: str = "unknown"
+    # Why a human rejected a call; the model reads it and corrects its next attempt.
+    comment: str | None = None
 
 
 @dataclass
@@ -138,6 +140,8 @@ class DecisionArgs:
     tool_call_id: str
     approved: bool
     decided_by: str = "unknown"
+    # Why a human rejected a call; the model reads it and corrects its next attempt.
+    comment: str | None = None
 
 
 @dataclass
