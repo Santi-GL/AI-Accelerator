@@ -17,11 +17,11 @@ Architectural decisions (data model, orchestration engine, deployment topology, 
 
 ## Index
 
-No ADRs recorded yet. Add a row per decision as you accept it.
+Add a row per decision as you accept it.
 
 | ADR | Title | Status |
 |---|---|---|
-| [0001](./0001-example-slug.md) | _First decision title_ | Proposed |
+| [0001](./0001-workflow-agente-y-alojamiento-del-modelo.md) | Workflow de agente genérico en Temporal y modelo vía proxy LiteLLM (Bedrock como destino) | Proposed |
 
 ## Maintenance note
 
