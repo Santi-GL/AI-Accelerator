@@ -17,10 +17,14 @@ export interface StartRunResult {
   workflow_id: string;
 }
 
-async function post<T>(path: string, body: unknown): Promise<T | null> {
+async function post<T>(path: string, body: unknown, token?: string): Promise<T | null> {
   const response = await fetch(`${AGENT_API_URL}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      // Los agentes protegidos (furniture_designer) exigen la sesión de Supabase.
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     body: JSON.stringify(body),
   });
 
@@ -46,12 +50,22 @@ export function startAgentRun(input: {
 
 export function decideToolCall(
   runId: string,
-  input: { tool_call_id: string; approved: boolean; decided_by?: string }
+  input: { tool_call_id: string; approved: boolean; decided_by?: string; comment?: string },
+  token?: string
 ): Promise<null> {
-  return post<null>(`/agent/runs/${runId}/decisions`, {
-    decided_by: 'browser',
-    ...input,
-  }) as Promise<null>;
+  return post<null>(
+    `/agent/runs/${runId}/decisions`,
+    { decided_by: 'browser', ...input },
+    token
+  ) as Promise<null>;
+}
+
+/** Arranca el agente diseñador sobre una petición; solo el diseñador asignado o un admin. */
+export function startFurnitureRun(
+  input: { quote_request_id: string; instructions?: string },
+  token: string
+): Promise<StartRunResult | null> {
+  return post<StartRunResult>('/furniture/runs', input, token);
 }
 
 export function listAgents(): Promise<{ agents: string[] }> {

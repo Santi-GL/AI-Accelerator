@@ -9,11 +9,25 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as SolicitarRouteImport } from './routes/solicitar'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as AgentRouteImport } from './routes/agent'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DesignerIndexRouteImport } from './routes/designer/index'
+import { Route as DesignerIdRouteImport } from './routes/designer/$id'
 import { Route as EntitiesEntityTypeIndexRouteImport } from './routes/entities/$entityType/index'
 import { Route as EntitiesEntityTypeIdRouteImport } from './routes/entities/$entityType/$id'
 
+const SolicitarRoute = SolicitarRouteImport.update({
+  id: '/solicitar',
+  path: '/solicitar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AgentRoute = AgentRouteImport.update({
   id: '/agent',
   path: '/agent',
@@ -22,6 +36,16 @@ const AgentRoute = AgentRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesignerIndexRoute = DesignerIndexRouteImport.update({
+  id: '/designer/',
+  path: '/designer/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesignerIdRoute = DesignerIdRouteImport.update({
+  id: '/designer/$id',
+  path: '/designer/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EntitiesEntityTypeIndexRoute = EntitiesEntityTypeIndexRouteImport.update({
@@ -38,12 +62,20 @@ const EntitiesEntityTypeIdRoute = EntitiesEntityTypeIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/agent': typeof AgentRoute
+  '/login': typeof LoginRoute
+  '/solicitar': typeof SolicitarRoute
+  '/designer/$id': typeof DesignerIdRoute
+  '/designer': typeof DesignerIndexRoute
   '/entities/$entityType/$id': typeof EntitiesEntityTypeIdRoute
   '/entities/$entityType': typeof EntitiesEntityTypeIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/agent': typeof AgentRoute
+  '/login': typeof LoginRoute
+  '/solicitar': typeof SolicitarRoute
+  '/designer/$id': typeof DesignerIdRoute
+  '/designer': typeof DesignerIndexRoute
   '/entities/$entityType/$id': typeof EntitiesEntityTypeIdRoute
   '/entities/$entityType': typeof EntitiesEntityTypeIndexRoute
 }
@@ -51,6 +83,10 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/agent': typeof AgentRoute
+  '/login': typeof LoginRoute
+  '/solicitar': typeof SolicitarRoute
+  '/designer/$id': typeof DesignerIdRoute
+  '/designer/': typeof DesignerIndexRoute
   '/entities/$entityType/$id': typeof EntitiesEntityTypeIdRoute
   '/entities/$entityType/': typeof EntitiesEntityTypeIndexRoute
 }
@@ -59,14 +95,30 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/agent'
+    | '/login'
+    | '/solicitar'
+    | '/designer/$id'
+    | '/designer'
     | '/entities/$entityType/$id'
     | '/entities/$entityType'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/agent' | '/entities/$entityType/$id' | '/entities/$entityType'
+  to:
+    | '/'
+    | '/agent'
+    | '/login'
+    | '/solicitar'
+    | '/designer/$id'
+    | '/designer'
+    | '/entities/$entityType/$id'
+    | '/entities/$entityType'
   id:
     | '__root__'
     | '/'
     | '/agent'
+    | '/login'
+    | '/solicitar'
+    | '/designer/$id'
+    | '/designer/'
     | '/entities/$entityType/$id'
     | '/entities/$entityType/'
   fileRoutesById: FileRoutesById
@@ -74,12 +126,30 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AgentRoute: typeof AgentRoute
+  LoginRoute: typeof LoginRoute
+  SolicitarRoute: typeof SolicitarRoute
+  DesignerIdRoute: typeof DesignerIdRoute
+  DesignerIndexRoute: typeof DesignerIndexRoute
   EntitiesEntityTypeIdRoute: typeof EntitiesEntityTypeIdRoute
   EntitiesEntityTypeIndexRoute: typeof EntitiesEntityTypeIndexRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/solicitar': {
+      id: '/solicitar'
+      path: '/solicitar'
+      fullPath: '/solicitar'
+      preLoaderRoute: typeof SolicitarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/agent': {
       id: '/agent'
       path: '/agent'
@@ -92,6 +162,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/designer/': {
+      id: '/designer/'
+      path: '/designer'
+      fullPath: '/designer'
+      preLoaderRoute: typeof DesignerIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/designer/$id': {
+      id: '/designer/$id'
+      path: '/designer/$id'
+      fullPath: '/designer/$id'
+      preLoaderRoute: typeof DesignerIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/entities/$entityType/': {
@@ -114,6 +198,10 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AgentRoute: AgentRoute,
+  LoginRoute: LoginRoute,
+  SolicitarRoute: SolicitarRoute,
+  DesignerIdRoute: DesignerIdRoute,
+  DesignerIndexRoute: DesignerIndexRoute,
   EntitiesEntityTypeIdRoute: EntitiesEntityTypeIdRoute,
   EntitiesEntityTypeIndexRoute: EntitiesEntityTypeIndexRoute,
 }

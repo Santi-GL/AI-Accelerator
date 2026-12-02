@@ -5,7 +5,9 @@
 import { createRootRoute, Outlet, Link, useLocation } from '@tanstack/react-router';
 import { TanStackRouterDevtools } from '@tanstack/router-devtools';
 import { cn } from '@/lib/utils';
-import { Home, Bot, Building2, FolderOpen, FileQuestion, ClipboardCheck, FileText, UserCircle, UsersRound } from 'lucide-react';
+import { Home, Bot, Building2, FolderOpen, FileQuestion, ClipboardCheck, FileText, UserCircle, UsersRound, Hammer, PencilRuler, LogIn, LogOut } from 'lucide-react';
+import { supabase } from '@/data/supabase';
+import { useAuth } from '@/furniture/lib';
 
 export const Route = createRootRoute({
   component: RootComponent,
@@ -31,7 +33,7 @@ function RootComponent() {
 function Header() {
   return (
     <header className="h-16 border-b bg-card flex items-center px-6">
-      <h1 className="text-xl font-semibold">JSON UI Engine</h1>
+      <h1 className="text-xl font-semibold">Muebles a medida · agente diseñador</h1>
     </header>
   );
 }
@@ -59,10 +61,47 @@ function NavLink({ to, icon: Icon, label }: { to: string; icon: React.ComponentT
 
 function Sidebar() {
   const location = useLocation();
+  const { userId } = useAuth();
+  const linkClass = (active: boolean) =>
+    cn(
+      'flex items-center gap-3 px-3 py-2 rounded-lg transition-colors',
+      active ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'
+    );
 
   return (
     <aside className="w-64 border-r bg-card min-h-[calc(100vh-4rem)]">
       <nav className="p-4 space-y-2">
+        <div>
+          <h3 className="px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            Muebles a medida
+          </h3>
+          <div className="mt-2 space-y-1">
+            <Link to="/solicitar" className={linkClass(location.pathname === '/solicitar')}>
+              <Hammer className="h-4 w-4" />
+              Solicitar un mueble
+            </Link>
+            <Link to="/designer" className={linkClass(location.pathname.startsWith('/designer'))}>
+              <PencilRuler className="h-4 w-4" />
+              Panel del diseñador
+            </Link>
+            {userId ? (
+              <button
+                type="button"
+                className={cn(linkClass(false), 'w-full text-left')}
+                onClick={() => supabase.auth.signOut()}
+              >
+                <LogOut className="h-4 w-4" />
+                Cerrar sesión
+              </button>
+            ) : (
+              <Link to="/login" className={linkClass(location.pathname === '/login')}>
+                <LogIn className="h-4 w-4" />
+                Acceso del equipo
+              </Link>
+            )}
+          </div>
+        </div>
+
         <Link
           to="/"
           className={cn(
