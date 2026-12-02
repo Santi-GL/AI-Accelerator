@@ -161,5 +161,5 @@ export async function login(page: Page, account = DESIGNER) {
   await page.getByLabel('Email').fill(account.email);
   await page.getByLabel('Contraseña').fill(account.password);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page.getByRole('heading', { name: 'Peticiones de clientes' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Propuestas de diseño'})).toBeVisible();
 }

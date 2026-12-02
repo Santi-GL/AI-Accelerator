@@ -7,7 +7,7 @@
  * el worker en `sketches` y `budgets`.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/data/supabase';
@@ -34,6 +34,7 @@ type RequestRow = {
   name: string;
   email: string;
   address: string;
+  proposal_name: string | null;
   material: string;
   furniture_type: string;
   description: string;
@@ -72,6 +73,9 @@ function RequestDetail() {
   const [approval, setApproval] = useState<Approval | null>(null);
   const [instructions, setInstructions] = useState('');
   const [comment, setComment] = useState('');
+  const [proposalName, setProposalName] = useState('');
+  const [nameSaved, setNameSaved] = useState(false);
+  const nameDirty = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -91,7 +95,10 @@ function RequestDetail() {
         .order('created_at', { ascending: false })
         .limit(1),
     ]);
-    setReq((r.data as unknown as RequestRow) ?? null);
+    const loaded = (r.data as unknown as RequestRow) ?? null;
+    setReq(loaded);
+    // no pisa lo que se está escribiendo mientras el agente refresca cada 3 s
+    setProposalName((current) => (current === '' && !nameDirty.current ? loaded?.proposal_name ?? '' : current));
 
     const list = (s.data ?? []) as SketchRow[];
     setSketches(list);
@@ -139,6 +146,21 @@ function RequestDetail() {
     const timer = setInterval(load, 3000);
     return () => clearInterval(timer);
   }, [active, load]);
+
+  async function saveName() {
+    setError(null);
+    const name = proposalName.trim();
+    const { error: updateError } = await supabase
+      .from('quote_requests')
+      .update({ proposal_name: name || null })
+      .eq('id', id);
+    if (updateError) setError(updateError.message);
+    else {
+      nameDirty.current = false;
+      setNameSaved(true);
+    }
+    await load();
+  }
 
   async function assignToMe() {
     setError(null);
@@ -205,8 +227,42 @@ function RequestDetail() {
         <Link to="/designer" className="underline">← Todas las peticiones</Link>
       </p>
       <h1 className="text-2xl font-semibold">
-        {FURNITURE_TYPES[req.furniture_type] ?? req.furniture_type}: {req.name}
+        {req.proposal_name?.trim() ? req.proposal_name.trim() : `${FURNITURE_TYPES[req.furniture_type] ?? req.furniture_type}: ${req.name}`}
       </h1>
+      {req.proposal_name?.trim() && (
+        <p className="text-sm text-muted-foreground">
+          {FURNITURE_TYPES[req.furniture_type] ?? req.furniture_type} · cliente: {req.name}
+        </p>
+      )}
+      {mine && (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void saveName();
+          }}
+        >
+          <div className="min-w-[16rem] flex-1">
+            <label className="mb-1 block text-sm font-semibold" htmlFor="proposal-name">
+              Nombre de la propuesta
+            </label>
+            <input
+              id="proposal-name"
+              className={field}
+              maxLength={120}
+              placeholder="p. ej. Armario nórdico sala"
+              value={proposalName}
+              onChange={(e) => {
+                nameDirty.current = true;
+                setNameSaved(false);
+                setProposalName(e.target.value);
+              }}
+            />
+          </div>
+          <Button type="submit" variant="outline">Guardar nombre</Button>
+          {nameSaved && <span role="status" className="text-sm">Nombre guardado.</span>}
+        </form>
+      )}
 
       <div className={`${card} space-y-1.5 text-sm`}>
         <p><strong>Estado:</strong> {STATUS_LABELS[req.status] ?? req.status}</p>
