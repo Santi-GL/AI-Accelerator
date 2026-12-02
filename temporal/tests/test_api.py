@@ -56,7 +56,9 @@ class StubTemporalClient:
 class StubStore:
     def __init__(self) -> None:
         self.created: list[dict] = []
-        self.runs: dict[str, dict] = {}
+        # the run the decision tests talk about exists; unknown ids are a 404
+        known = "11111111-1111-1111-1111-111111111111"
+        self.runs: dict[str, dict] = {known: {"id": known, "agent": "demo", "quote_request_id": None}}
 
     def create_run(self, run_id, agent, question, workflow_id):
         self.created.append(

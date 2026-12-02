@@ -1,0 +1,13 @@
+{
+  "name": "muebles-e2e",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pruebas E2E (Playwright) del diseñador de muebles",
+  "scripts": {
+    "test": "playwright test",
+    "test:report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1"
+  }
+}

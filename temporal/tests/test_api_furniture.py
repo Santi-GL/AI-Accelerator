@@ -23,10 +23,12 @@ class Handle:
 
 
 class Temporal:
-    def __init__(self):
-        self.started, self.signals = [], []
+    def __init__(self, fail_start=False):
+        self.started, self.signals, self.fail_start = [], [], fail_start
 
     async def start_workflow(self, workflow, arg, *, id, task_queue, **kw):
+        if self.fail_start:
+            raise RuntimeError("temporal unavailable")
         self.started.append(arg)
         return Handle(self.signals)
 
@@ -45,6 +47,9 @@ class Store:
         self.created.append(
             {"agent": agent, "question": question, "quote_request_id": quote_request_id, "instructions": instructions}
         )
+
+    def fail_run(self, run_id, error):
+        self.failed = getattr(self, "failed", []) + [(run_id, error)]
 
     def get_run(self, run_id):
         return self.run_rows.get(run_id)

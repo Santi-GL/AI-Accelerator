@@ -19,11 +19,16 @@ BUDGET = {
 }
 
 
+RUN = {"id": "run-1", "instructions": None}
+APPROVAL = {"decided_by": "11111111-2222-3333-4444-555555555555", "decided_at": "2026-12-02T10:00:00+00:00", "comment": None}
+
+
 class Recorder:
     """Stands in for the Supabase REST client and records every call."""
 
-    def __init__(self, request_row=None, latest=None, run=None, approval=None):
-        self.run, self.approval = run, approval
+    def __init__(self, request_row=None, latest=None, run=RUN, approval=APPROVAL, saved=None, fail_budget=False):
+        # run/approval=False means "none exists"; saved = the sketch row a first attempt left behind
+        self.run, self.approval, self.saved, self.fail_budget = run, approval, saved, fail_budget
         self.calls: list[tuple[str, str, object]] = []
         self.request_row = request_row if request_row is not None else {"id": RID, "assigned_to": "designer-1"}
         self.latest = latest or []
@@ -35,7 +40,12 @@ class Recorder:
         if path.startswith("agent_runs?") and method == "GET":
             return [self.run] if self.run else []
         if path.startswith("agent_approvals?") and method == "GET":
-            return [self.approval] if self.approval else []
+            # the tool must ask for APPROVED decisions only; a rejected one must never count
+            return [self.approval] if self.approval and "status=eq.approved" in path else []
+        if path.startswith("sketches?id=eq.") and method == "GET":
+            return [self.saved] if self.saved else []
+        if path.startswith("budgets") and self.fail_budget:
+            raise RuntimeError("numeric field overflow")
         if path.startswith("sketches?quote_request_id"):
             return self.latest
         return None
