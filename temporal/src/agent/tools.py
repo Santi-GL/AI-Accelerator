@@ -100,3 +100,7 @@ def record_note(note: str) -> dict:
         {"p_entity_type": "note", "p_data": {"note": note.strip()}},
     )
     return {"entity_id": (result or {}).get("entity_id"), "recorded": True}
+
+
+# The furniture designer agent's tools register on import.
+from . import furniture_tools  # noqa: E402,F401
